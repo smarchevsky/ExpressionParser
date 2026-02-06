@@ -1,4 +1,3 @@
-#include <deque>
 #include <iostream>
 #include <stdint.h>
 #include <string>
@@ -29,10 +28,10 @@ int main()
     mapOps['+'] = { 2, 2 };
     mapOps['-'] = { 1, 2 };
 
-    std::string sExpression("2*4-3");
+    std::string sExpression("2*(4-3)");
 
-    std::deque<sSymbol> stkHolding;
-    std::deque<sSymbol> stkOutput;
+    std::vector<sSymbol> stkHolding;
+    std::vector<sSymbol> stkOutput;
 
     for (const char c : sExpression) {
 
@@ -40,36 +39,36 @@ int main()
             stkOutput.push_back({ std::string(1, c), sSymbol::Type::Numeric });
 
         } else if (c == '(') {
-            stkHolding.push_front({ std::string(1, c), sSymbol::Type::ParenthesisOpen });
+            stkHolding.push_back({ std::string(1, c), sSymbol::Type::ParenthesisOpen });
 
         } else if (c == ')') {
-            while (!stkHolding.empty() && stkHolding.front().type != sSymbol::Type::ParenthesisOpen) {
-                stkOutput.push_back(stkHolding.front());
-                stkHolding.pop_front();
+            while (!stkHolding.empty() && stkHolding.back().type != sSymbol::Type::ParenthesisOpen) {
+                stkOutput.push_back(stkHolding.back());
+                stkHolding.pop_back();
             }
 
             if (stkHolding.empty()) {
                 std::cout << "Unexpected paranthesis" << std::endl;
                 return 0;
-            } else if (stkHolding.front().type == sSymbol::Type::ParenthesisOpen) {
-                stkHolding.pop_front();
+            } else if (stkHolding.back().type == sSymbol::Type::ParenthesisOpen) {
+                stkHolding.pop_back();
             }
 
         } else if (mapOps.contains(c)) {
             const auto& newOp = mapOps[c];
 
-            while (!stkHolding.empty() && stkHolding.front().type != sSymbol::Type::ParenthesisOpen) {
-                const auto& holdingTop = stkHolding.front();
+            while (!stkHolding.empty() && stkHolding.back().type != sSymbol::Type::ParenthesisOpen) {
+                const auto& holdingTop = stkHolding.back();
 
                 if (holdingTop.type == sSymbol::Type::Operator) {
                     if (holdingTop.op.precedence >= newOp.precedence) {
                         stkOutput.push_back(holdingTop);
-                        stkHolding.pop_front();
+                        stkHolding.pop_back();
                     } else
                         break;
                 }
             }
-            stkHolding.push_front({ std::string(1, c), sSymbol::Type::Operator, newOp });
+            stkHolding.push_back({ std::string(1, c), sSymbol::Type::Operator, newOp });
 
         } else {
             std::cout << "Bad symbol: " << c << std::endl;
@@ -77,21 +76,21 @@ int main()
     }
 
     while (!stkHolding.empty()) {
-        stkOutput.push_back(stkHolding.front());
-        stkHolding.pop_front();
+        stkOutput.push_back(stkHolding.back());
+        stkHolding.pop_back();
     }
 
     for (auto& s : stkOutput)
         std::cout << s.symbol;
     std::cout << std::endl;
 
-    std::deque<double> stkSolve;
+    std::vector<double> stkSolve;
 
     for (const auto& inst : stkOutput) {
         switch (inst.type) {
 
         case sSymbol::Type::Numeric: {
-            stkSolve.push_front(std::stod(inst.symbol));
+            stkSolve.push_back(std::stod(inst.symbol));
         } break;
 
         case sSymbol::Type::Operator: {
@@ -100,8 +99,8 @@ int main()
                 if (stkSolve.empty()) {
                     std::cout << "Bad expression" << std::endl;
                 } else {
-                    mem[a] = stkSolve[0];
-                    stkSolve.pop_front();
+                    mem[a] = stkSolve.back();
+                    stkSolve.pop_back();
                 }
             }
 
@@ -116,7 +115,7 @@ int main()
                 if (inst.symbol[0] == '-')
                     result = mem[1] - mem[0];
             }
-            stkSolve.push_front(result);
+            stkSolve.push_back(result);
 
         } break;
 
