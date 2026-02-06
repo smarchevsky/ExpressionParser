@@ -13,7 +13,9 @@ struct sOperator {
 
 struct sSymbol {
     std::string symbol;
-    enum class Type : uint8_t { Unknown, Numeric, Operator } type = Type::Unknown;
+    enum class Type : uint8_t { Unknown, Numeric, Operator,
+        ParenthesisOpen, ParenthesisClose }
+            type = Type::Unknown;
     sOperator op;
 };
 
@@ -27,7 +29,7 @@ int main()
     mapOps['+'] = { 2, 2 };
     mapOps['-'] = { 1, 2 };
 
-    std::string sExpression("1+2*4-3");
+    std::string sExpression("2*4-3");
 
     std::deque<sSymbol> stkHolding;
     std::deque<sSymbol> stkOutput;
@@ -37,10 +39,26 @@ int main()
         if (isdigit(c)) {
             stkOutput.push_back({ std::string(1, c), sSymbol::Type::Numeric });
 
+        } else if (c == '(') {
+            stkHolding.push_front({ std::string(1, c), sSymbol::Type::ParenthesisOpen });
+
+        } else if (c == ')') {
+            while (!stkHolding.empty() && stkHolding.front().type != sSymbol::Type::ParenthesisOpen) {
+                stkOutput.push_back(stkHolding.front());
+                stkHolding.pop_front();
+            }
+
+            if (stkHolding.empty()) {
+                std::cout << "Unexpected paranthesis" << std::endl;
+                return 0;
+            } else if (stkHolding.front().type == sSymbol::Type::ParenthesisOpen) {
+                stkHolding.pop_front();
+            }
+
         } else if (mapOps.contains(c)) {
             const auto& newOp = mapOps[c];
 
-            while (!stkHolding.empty()) {
+            while (!stkHolding.empty() && stkHolding.front().type != sSymbol::Type::ParenthesisOpen) {
                 const auto& holdingTop = stkHolding.front();
 
                 if (holdingTop.type == sSymbol::Type::Operator) {
