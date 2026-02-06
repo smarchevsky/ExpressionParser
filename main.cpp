@@ -1,0 +1,72 @@
+#include <deque>
+#include <iostream>
+#include <stdint.h>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+// clang-format off
+struct sOperator {
+    uint8_t precedence;
+    uint8_t arguments;
+};
+
+struct sSymbol {
+    std::string symbol;
+    enum class Type : uint8_t { Unknown, Numeric, Operator } type = Type::Unknown;
+    sOperator op;
+};
+
+// clang-format on
+int main()
+{
+
+    std::unordered_map<char, sOperator> mapOps;
+    mapOps['/'] = { 4, 2 };
+    mapOps['*'] = { 3, 2 };
+    mapOps['+'] = { 2, 2 };
+    mapOps['-'] = { 1, 2 };
+
+    std::string sExpression("1+2*4-3");
+
+    std::deque<sSymbol> stkHolding;
+    std::deque<sSymbol> stkOutput;
+
+    for (const char c : sExpression) {
+
+        if (isdigit(c)) {
+            stkOutput.push_back({ std::string(1, c), sSymbol::Type::Numeric });
+
+        } else if (mapOps.contains(c)) {
+            const auto& newOp = mapOps[c];
+
+            while (!stkHolding.empty()) {
+                const auto& holdingTop = stkHolding.front();
+
+                if (holdingTop.type == sSymbol::Type::Operator) {
+                    if (holdingTop.op.precedence >= newOp.precedence) {
+                        stkOutput.push_back(holdingTop);
+                        stkHolding.pop_front();
+                    } else
+                        break;
+                }
+            }
+            stkHolding.push_front({ std::string(1, c), sSymbol::Type::Operator, newOp });
+
+        } else {
+            std::cout << "Bad symbol: " << c << std::endl;
+        }
+    }
+
+    while (!stkHolding.empty()) {
+        stkOutput.push_back(stkHolding.front());
+        stkHolding.pop_front();
+    }
+
+    for (auto& s : stkOutput) {
+        std::cout << s.symbol;
+    }
+
+    std::cout << std::endl;
+    return 0;
+}
