@@ -1,138 +1,125 @@
+#include <cctype>
+#include <cmath>
 #include <iostream>
-#include <stdint.h>
+#include <map>
+#include <stack>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
-// clang-format off
-struct sOperator {
-    uint8_t precedence;
-    uint8_t arguments;
+std::map<std::string, int> precedence = {
+    { "+", 1 }, { "-", 1 },
+    { "*", 2 }, { "/", 2 },
+    { "sin", 4 }, { "cos", 4 } // Functions have high precedence
 };
 
-struct sSymbol {
-    std::string symbol;
-    enum class Type : uint8_t { Unknown, Numeric, Operator,
-        ParenthesisOpen, ParenthesisClose }
-            type = Type::Unknown;
-    sOperator op;
-};
-
-// clang-format on
-int main()
+std::vector<std::string> shuntingYard(const std::string& expression)
 {
+    std::vector<std::string> output;
+    std::stack<std::string> ops;
+    const char* ptr = expression.c_str();
 
-    std::unordered_map<char, sOperator> mapOps;
-    mapOps['/'] = { 4, 2 };
-    mapOps['*'] = { 3, 2 };
-    mapOps['+'] = { 2, 2 };
-    mapOps['-'] = { 1, 2 };
+    while (*ptr) {
+        if (std::isspace(*ptr)) {
+            ptr++;
+            continue;
+        }
 
-    std::string sExpression("2*(4-3)");
+        char* endPtr;
+        std::strtod(ptr, &endPtr);
+        if (ptr != endPtr) {
+            output.push_back(std::string(ptr, endPtr - ptr));
+            ptr = endPtr;
 
-    std::vector<sSymbol> stkHolding;
-    std::vector<sSymbol> stkOutput;
-
-    for (const char c : sExpression) {
-
-        if (isdigit(c)) {
-            stkOutput.push_back({ std::string(1, c), sSymbol::Type::Numeric });
-
-        } else if (c == '(') {
-            stkHolding.push_back({ std::string(1, c), sSymbol::Type::ParenthesisOpen });
-
-        } else if (c == ')') {
-            while (!stkHolding.empty() && stkHolding.back().type != sSymbol::Type::ParenthesisOpen) {
-                stkOutput.push_back(stkHolding.back());
-                stkHolding.pop_back();
-            }
-
-            if (stkHolding.empty()) {
-                std::cout << "Unexpected paranthesis" << std::endl;
-                return 0;
-            } else if (stkHolding.back().type == sSymbol::Type::ParenthesisOpen) {
-                stkHolding.pop_back();
-            }
-
-        } else if (mapOps.contains(c)) {
-            const auto& newOp = mapOps[c];
-
-            while (!stkHolding.empty() && stkHolding.back().type != sSymbol::Type::ParenthesisOpen) {
-                const auto& holdingTop = stkHolding.back();
-
-                if (holdingTop.type == sSymbol::Type::Operator) {
-                    if (holdingTop.op.precedence >= newOp.precedence) {
-                        stkOutput.push_back(holdingTop);
-                        stkHolding.pop_back();
-                    } else
-                        break;
-                }
-            }
-            stkHolding.push_back({ std::string(1, c), sSymbol::Type::Operator, newOp });
+        } else if (std::isalpha(*ptr)) {
+            // 1. Extract function name (e.g., "sin")
+            std::string func;
+            while (std::isalpha(*ptr))
+                func += *ptr++;
+            ops.push(func);
 
         } else {
-            std::cout << "Bad symbol: " << c << std::endl;
-        }
-    }
+            char c = *ptr;
+            if (c == '(') {
+                ops.push("(");
 
-    while (!stkHolding.empty()) {
-        stkOutput.push_back(stkHolding.back());
-        stkHolding.pop_back();
-    }
-
-    for (auto& s : stkOutput)
-        std::cout << s.symbol;
-    std::cout << std::endl;
-
-    std::vector<double> stkSolve;
-
-    for (const auto& inst : stkOutput) {
-        switch (inst.type) {
-
-        case sSymbol::Type::Numeric: {
-            stkSolve.push_back(std::stod(inst.symbol));
-        } break;
-
-        case sSymbol::Type::Operator: {
-            std::vector<double> mem(inst.op.arguments);
-            for (int a = 0; a < inst.op.arguments; ++a) {
-                if (stkSolve.empty()) {
-                    std::cout << "Bad expression" << std::endl;
-                } else {
-                    mem[a] = stkSolve.back();
-                    stkSolve.pop_back();
+            } else if (c == ')') {
+                while (!ops.empty() && ops.top() != "(") {
+                    output.push_back(ops.top());
+                    ops.pop();
                 }
+
+                ops.pop(); // Pop "("
+                // 2. If the token at the top of the stack is a function, pop it
+                if (!ops.empty() && std::isalpha(ops.top()[0])) {
+                    output.push_back(ops.top());
+                    ops.pop();
+                }
+
+            } else { // Operators +, -, *, /
+                std::string op(1, c);
+                while (!ops.empty() && ops.top() != "(" && precedence[ops.top()] >= precedence[op]) {
+                    output.push_back(ops.top());
+                    ops.pop();
+                }
+                ops.push(op);
             }
-
-            double result = 0;
-            if (inst.op.arguments == 2) {
-                if (inst.symbol[0] == '/')
-                    result = mem[1] / mem[0];
-                if (inst.symbol[0] == '*')
-                    result = mem[1] * mem[0];
-                if (inst.symbol[0] == '+')
-                    result = mem[1] + mem[0];
-                if (inst.symbol[0] == '-')
-                    result = mem[1] - mem[0];
-            }
-            stkSolve.push_back(result);
-
-        } break;
-
-        default:
-            break;
+            ptr++;
         }
     }
-
-    std::cout << "Result: " << stkSolve[0] << std::endl;
-
-    return 0;
+    while (!ops.empty()) {
+        output.push_back(ops.top());
+        ops.pop();
+    }
+    return output;
 }
 
-//
-//
-//
-//
-//
-//
-//
+double solveRPN(const std::vector<std::string>& tokens)
+{
+    std::stack<double> values;
+
+    for (const std::string& token : tokens) {
+        // 1. If token is a function (sin, cos)
+        if (token == "sin" || token == "cos") {
+            double a = values.top();
+            values.pop();
+            if (token == "sin")
+                values.push(std::sin(a));
+            if (token == "cos")
+                values.push(std::cos(a));
+        }
+        // 2. If token is a basic operator
+        else if (token == "+" || token == "-" || token == "*" || token == "/") {
+            double right = values.top();
+            values.pop();
+            double left = values.top();
+            values.pop();
+
+            if (token == "+")
+                values.push(left + right);
+            else if (token == "-")
+                values.push(left - right);
+            else if (token == "*")
+                values.push(left * right);
+            else if (token == "/")
+                values.push(left / right);
+        }
+        // 3. If token is a number
+        else {
+            values.push(std::stod(token));
+        }
+    }
+    return values.top();
+}
+
+int main()
+{
+    std::string expression("3 + sin(3.1415926535)");
+    std::cout << expression << std::endl;
+
+    auto postfixNotation = shuntingYard(expression);
+    for (const auto& s : postfixNotation)
+        std::cout << s << ' ';
+
+    std::cout << '\n'
+              << solveRPN(postfixNotation) << std::endl;
+}
