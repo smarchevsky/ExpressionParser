@@ -7,21 +7,31 @@
 #include <string>
 #include <vector>
 
+#define ARR_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
+
 // clang-format off
 enum Op : int8_t { opUnknown = -1, parOpen, parClose, opPlus, opMinus, opMul, opDiv, opSin, opCos, };
 const uint8_t opNameLength[]     {    1,       1 ,       1,      1,      1,     1,     3,     3    };
 const char*   opNames[]          {   "(",     ")",      "+",    "-",    "*",   "/",  "sin", "cos"  };
-#define ARR_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
+const uint8_t opParamNum[]       {    0,       0,        2,      2,      2,     2,     1,     1    };
+bool isFunction(Op op)           { return op >= opSin; }
 // clang-format on
 
-bool isOp(const char* expression, Op op)
+const char* isOp(const char* expression, Op op)
 {
     if (strncmp(expression, opNames[op], opNameLength[op]) == 0) { // == 0 found
         const char* expressionEnd = expression + opNameLength[op];
-        if (*expressionEnd != '\0' || !isalnum((unsigned char)*(expressionEnd))) //
-            return true;
+        if (!isFunction(op))
+            return expressionEnd;
+
+        while (*expressionEnd != '\0' && !isalnum((unsigned char)*(expressionEnd))) {
+            if (expressionEnd - expression == opNameLength[op])
+                return expressionEnd;
+            expressionEnd++;
+        }
+        printf("Undefuned function: %.*s", int(expressionEnd - expression), expression);
     }
-    return false;
+    return nullptr;
 }
 
 Op getOp(const char* exp)
@@ -127,14 +137,14 @@ double solveRPN(const std::vector<std::string>& tokens)
 
 int main()
 {
-    std::string expression("(1 + 4) * 4");
+    std::string expression("cos(1)");
     std::cout << expression << std::endl;
 
     auto postfixNotation = shuntingYard(expression);
+
     for (const auto& s : postfixNotation)
         std::cout << s << " ";
     std::cout << std::endl;
 
-    // std::cout << '\n'
-    //           << solveRPN(postfixNotation) << std::endl;
+    std::cout << solveRPN(postfixNotation) << std::endl;
 }
