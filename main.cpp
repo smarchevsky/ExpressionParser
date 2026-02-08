@@ -72,27 +72,21 @@ std::vector<std::string> shuntingYard(const std::string& expression)
             ops.push(parOpen);
 
         } else if (op == parClose) {
-            while (!ops.empty() && ops.top() != parOpen) {
-                output.push_back(opNames[ops.top()]);
-                ops.pop();
-            }
+            while (!ops.empty() && ops.top() != parOpen)
+                output.push_back(opNames[ops.top()]), ops.pop();
             ops.pop(); // Pop "("
 
         } else {
-            while (!ops.empty() && ops.top() != parOpen && ops.top() >= op) {
-                output.push_back(opNames[ops.top()]);
-                ops.pop();
-            }
+            while (!ops.empty() && ops.top() != parOpen && ops.top() >= op)
+                output.push_back(opNames[ops.top()]), ops.pop();
             ops.push(op);
         }
 
         ptr += opNameLength[op];
     }
 
-    while (!ops.empty()) {
-        output.push_back(opNames[ops.top()]);
-        ops.pop();
-    }
+    while (!ops.empty())
+        output.push_back(opNames[ops.top()]), ops.pop();
 
     return output;
 }
