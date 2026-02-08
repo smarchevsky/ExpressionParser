@@ -1,21 +1,41 @@
 #include <cctype>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <iostream>
-#include <map>
 #include <stack>
 #include <string>
 #include <vector>
 
-std::map<std::string, int> precedence = {
-    { "+", 1 }, { "-", 1 },
-    { "*", 2 }, { "/", 2 },
-    { "sin", 4 }, { "cos", 4 } // Functions have high precedence
-};
+// clang-format off
+enum Op : int8_t { opUnknown = -1, parOpen, parClose, opPlus, opMinus, opMul, opDiv, opSin, opCos, };
+const uint8_t opNameLength[]     {    1,       1 ,       1,      1,      1,     1,     3,     3    };
+const char*   opNames[]          {   "(",     ")",      "+",    "-",    "*",   "/",  "sin", "cos"  };
+#define ARR_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
+// clang-format on
+
+bool isOp(const char* expression, Op op)
+{
+    if (strncmp(expression, opNames[op], opNameLength[op]) == 0) { // == 0 found
+        const char* expressionEnd = expression + opNameLength[op];
+        if (*expressionEnd != '\0' || !isalnum((unsigned char)*(expressionEnd))) //
+            return true;
+    }
+    return false;
+}
+
+Op getOp(const char* exp)
+{
+    for (int i = 0; i < ARR_SIZE(opNames); ++i)
+        if (isOp(exp, (Op)i))
+            return (Op)i;
+    return opUnknown;
+}
 
 std::vector<std::string> shuntingYard(const std::string& expression)
 {
     std::vector<std::string> output;
-    std::stack<std::string> ops;
+    std::stack<Op> ops;
     const char* ptr = expression.c_str();
 
     while (*ptr) {
@@ -29,47 +49,41 @@ std::vector<std::string> shuntingYard(const std::string& expression)
         if (ptr != endPtr) {
             output.push_back(std::string(ptr, endPtr - ptr));
             ptr = endPtr;
+            continue;
+        }
 
-        } else if (std::isalpha(*ptr)) {
-            // 1. Extract function name (e.g., "sin")
-            std::string func;
-            while (std::isalpha(*ptr))
-                func += *ptr++;
-            ops.push(func);
+        const Op op = getOp(ptr);
+        if (op == opUnknown) {
+            ptr++;
+            continue;
+        }
+
+        if (op == parOpen) {
+            ops.push(parOpen);
+
+        } else if (op == parClose) {
+            while (!ops.empty() && ops.top() != parOpen) {
+                output.push_back(opNames[ops.top()]);
+                ops.pop();
+            }
+            ops.pop(); // Pop "("
 
         } else {
-            char c = *ptr;
-            if (c == '(') {
-                ops.push("(");
-
-            } else if (c == ')') {
-                while (!ops.empty() && ops.top() != "(") {
-                    output.push_back(ops.top());
-                    ops.pop();
-                }
-
-                ops.pop(); // Pop "("
-                // 2. If the token at the top of the stack is a function, pop it
-                if (!ops.empty() && std::isalpha(ops.top()[0])) {
-                    output.push_back(ops.top());
-                    ops.pop();
-                }
-
-            } else { // Operators +, -, *, /
-                std::string op(1, c);
-                while (!ops.empty() && ops.top() != "(" && precedence[ops.top()] >= precedence[op]) {
-                    output.push_back(ops.top());
-                    ops.pop();
-                }
-                ops.push(op);
+            while (!ops.empty() && ops.top() != parOpen && ops.top() >= op) {
+                output.push_back(opNames[ops.top()]);
+                ops.pop();
             }
-            ptr++;
+            ops.push(op);
         }
+
+        ptr += opNameLength[op];
     }
+
     while (!ops.empty()) {
-        output.push_back(ops.top());
+        output.push_back(opNames[ops.top()]);
         ops.pop();
     }
+
     return output;
 }
 
@@ -113,13 +127,14 @@ double solveRPN(const std::vector<std::string>& tokens)
 
 int main()
 {
-    std::string expression("3 + sin(3.1415926535)");
+    std::string expression("(1 + 4) * 4");
     std::cout << expression << std::endl;
 
     auto postfixNotation = shuntingYard(expression);
     for (const auto& s : postfixNotation)
-        std::cout << s << ' ';
+        std::cout << s << " ";
+    std::cout << std::endl;
 
-    std::cout << '\n'
-              << solveRPN(postfixNotation) << std::endl;
+    // std::cout << '\n'
+    //           << solveRPN(postfixNotation) << std::endl;
 }
