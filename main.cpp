@@ -1,3 +1,4 @@
+#include <cassert>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -10,11 +11,11 @@
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
 
 // clang-format off
-enum Op : int8_t { opUnknown = -1, parOpen, parClose, opPlus, opMinus, opMul, opDiv, opSin, opCos, };
-const uint8_t opNameLength[]     {    1,       1 ,       1,      1,      1,     1,     3,     3    };
-const char*   opNames[]          {   "(",     ")",      "+",    "-",    "*",   "/",  "sin", "cos"  };
-const uint8_t opParamNum[]       {    0,       0,        2,      2,      2,     2,     1,     1    };
-bool isFunction(Op op)           { return op >= opSin; }
+enum Op : int8_t { opUnknown = -1, parOpen, parClose, opPlus, opMinus, opMul, opDiv, opNegate, opSin, opCos,  };
+const uint8_t opNameLength[]     {    1   ,    1    ,    1  ,    1   ,   1  ,   1  ,    1    ,    3 ,   3  ,  };
+const char*   opNames[]          {   "("  ,   ")"   ,   "+" ,   "-"  ,  "*" ,  "/" , "negate", "sin", "cos",  };
+const uint8_t opParamNum[]       {    0   ,    0    ,    2  ,    2   ,   2  ,   2  ,    1    ,   1  ,   1  ,  };
+bool isFunction(Op op)           { return op >= opSin && op <= opCos; }
 // clang-format on
 
 const char* isOp(const char* expression, Op op)
@@ -42,11 +43,22 @@ Op getOp(const char* exp)
     return opUnknown;
 }
 
-std::vector<std::string> shuntingYard(const std::string& expression)
+struct Token {
+    double val;
+    Op op;
+    bool isOp;
+    Token(double _val) { val = _val, isOp = false; }
+    Token(Op _op) { op = _op, isOp = true; }
+};
+
+std::vector<Token> shuntingYard(const std::string& expression)
 {
-    std::vector<std::string> output;
+    std::vector<Token> tokens;
+    if (expression.empty())
+        return tokens;
     std::stack<Op> ops;
     const char* ptr = expression.c_str();
+    bool expectUnaryMinus = true;
 
     while (*ptr) {
         if (std::isspace(*ptr)) {
@@ -54,15 +66,18 @@ std::vector<std::string> shuntingYard(const std::string& expression)
             continue;
         }
 
-        char* endPtr;
-        std::strtod(ptr, &endPtr);
-        if (ptr != endPtr) {
-            output.push_back(std::string(ptr, endPtr - ptr));
-            ptr = endPtr;
-            continue;
+        if (*ptr != '-') {
+            char* endPtr;
+            double val = std::strtod(ptr, &endPtr);
+            if (ptr != endPtr) {
+                tokens.push_back(val);
+                ptr = endPtr;
+                expectUnaryMinus = false;
+                continue;
+            }
         }
 
-        const Op op = getOp(ptr);
+        Op op = getOp(ptr);
         if (op == opUnknown) {
             ptr++;
             continue;
@@ -70,74 +85,106 @@ std::vector<std::string> shuntingYard(const std::string& expression)
 
         if (op == parOpen) {
             ops.push(parOpen);
+            expectUnaryMinus = true;
 
         } else if (op == parClose) {
             while (!ops.empty() && ops.top() != parOpen)
-                output.push_back(opNames[ops.top()]), ops.pop();
-            ops.pop(); // Pop "("
+                tokens.push_back(ops.top()), ops.pop();
+            ops.pop();
+            expectUnaryMinus = false;
 
         } else {
+            if (op == opMinus && expectUnaryMinus)
+                op = opNegate;
             while (!ops.empty() && ops.top() != parOpen && ops.top() >= op)
-                output.push_back(opNames[ops.top()]), ops.pop();
+                tokens.push_back(ops.top()), ops.pop();
+
             ops.push(op);
+            expectUnaryMinus = true;
         }
 
         ptr += opNameLength[op];
     }
 
     while (!ops.empty())
-        output.push_back(opNames[ops.top()]), ops.pop();
+        tokens.push_back(ops.top()), ops.pop();
 
-    return output;
+    return tokens;
 }
 
-double solveRPN(const std::vector<std::string>& tokens)
+double solveRPN(const std::vector<Token>& tokens)
 {
-    std::stack<double> values;
+    std::vector<double> operands;
+    if (tokens.empty())
+        return 0.0;
 
-    for (const std::string& token : tokens) {
-        // 1. If token is a function (sin, cos)
-        if (token == "sin" || token == "cos") {
-            double a = values.top();
-            values.pop();
-            if (token == "sin")
-                values.push(std::sin(a));
-            if (token == "cos")
-                values.push(std::cos(a));
-        }
-        // 2. If token is a basic operator
-        else if (token == "+" || token == "-" || token == "*" || token == "/") {
-            double right = values.top();
-            values.pop();
-            double left = values.top();
-            values.pop();
+    for (const Token& token : tokens) {
+        int lastOperandIndex = operands.size() - 1;
+        if (token.isOp) {
+            switch (token.op) {
+            case opMinus: {
+                assert(operands.size() >= 2);
+                operands[lastOperandIndex - 1] = operands[lastOperandIndex - 1] - operands[lastOperandIndex];
+                operands.pop_back();
 
-            if (token == "+")
-                values.push(left + right);
-            else if (token == "-")
-                values.push(left - right);
-            else if (token == "*")
-                values.push(left * right);
-            else if (token == "/")
-                values.push(left / right);
-        }
-        // 3. If token is a number
-        else {
-            values.push(std::stod(token));
+            } break;
+            case opPlus: {
+                assert(operands.size() >= 2);
+                operands[lastOperandIndex - 1] = operands[lastOperandIndex - 1] + operands[lastOperandIndex];
+                operands.pop_back();
+            } break;
+
+            case opDiv: {
+                assert(operands.size() >= 2);
+                operands[lastOperandIndex - 1] = operands[lastOperandIndex - 1] / operands[lastOperandIndex];
+                operands.pop_back();
+            } break;
+
+            case opMul: {
+                assert(operands.size() >= 2);
+                operands[lastOperandIndex - 1] = operands[lastOperandIndex - 1] * operands[lastOperandIndex];
+                operands.pop_back();
+            } break;
+
+            case opSin: {
+                assert(operands.size() >= 1);
+                operands[lastOperandIndex] = sin(operands[lastOperandIndex]);
+            } break;
+
+            case opCos: {
+                assert(operands.size() >= 1);
+                operands[lastOperandIndex] = cos(operands[lastOperandIndex]);
+            } break;
+
+            case opNegate: {
+                assert(operands.size() >= 1);
+                operands[lastOperandIndex] = -operands[lastOperandIndex];
+            } break;
+
+            default:
+                break;
+            }
+        } else {
+            operands.push_back(token.val);
         }
     }
-    return values.top();
+    return operands.back();
 }
-
 int main()
 {
-    std::string expression("cos(1)");
+    std::string expression("-(-(3))");
     std::cout << expression << std::endl;
 
     auto postfixNotation = shuntingYard(expression);
 
-    for (const auto& s : postfixNotation)
-        std::cout << s << " ";
+    for (const auto& s : postfixNotation) {
+        if (s.isOp) {
+            std::cout << opNames[s.op] << " ";
+        } else {
+            std::cout << s.val << " ";
+        }
+    }
+
     std::cout << std::endl;
 
     std::cout << solveRPN(postfixNotation) << std::endl;
