@@ -11,9 +11,10 @@
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
 
 // clang-format off
+// opNegate has the same char, but it will be not found because binary "-" will be found first
 enum Op : int8_t { opUnknown = -1, parOpen, parClose, opPlus, opMinus, opMul, opDiv, opNegate, opSin, opCos,  };
-const uint8_t opNameLength[]     {    1   ,    1    ,    1  ,    1   ,   1  ,   1  ,    1    ,    3 ,   3  ,  };
-const char*   opNames[]          {   "("  ,   ")"   ,   "+" ,   "-"  ,  "*" ,  "/" , "negate", "sin", "cos",  };
+const uint8_t opNameLength[]     {    1   ,    1    ,    1  ,    1   ,   1  ,   1  ,    1    ,   3  ,   3  ,  };
+const char*   opNames[]          {   "("  ,   ")"   ,   "+" ,   "-"  ,  "*" ,  "/" ,   "-"   , "sin", "cos",  };
 const uint8_t opParamNum[]       {    0   ,    0    ,    2  ,    2   ,   2  ,   2  ,    1    ,   1  ,   1  ,  };
 bool isFunction(Op op)           { return op >= opSin && op <= opCos; }
 // clang-format on
@@ -172,7 +173,7 @@ double solveRPN(const std::vector<Token>& tokens)
 }
 int main()
 {
-    std::string expression("-(-(3))");
+    std::string expression("1/-0");
     std::cout << expression << std::endl;
 
     auto postfixNotation = shuntingYard(expression);
