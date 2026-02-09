@@ -19,27 +19,33 @@ const uint8_t opParamNum[]       {    0   ,    0    ,    2  ,    2   ,   2  ,   
 bool isFunction(Op op)           { return op >= opSin && op <= opCos; }
 // clang-format on
 
-const char* isOp(const char* expression, Op op)
+const char* isOp(const char* strStart, Op op)
 {
-    if (strncmp(expression, opNames[op], opNameLength[op]) == 0) { // == 0 found
-        const char* expressionEnd = expression + opNameLength[op];
+    const uint8_t opNameLen = opNameLength[op];
+    if (strncmp(strStart, opNames[op], opNameLen) == 0) { // == 0 found
+        const char* strEnd = strStart + opNameLen;
         if (!isFunction(op))
-            return expressionEnd;
+            return strEnd;
 
-        while (*expressionEnd != '\0' && !isalnum((unsigned char)*(expressionEnd))) {
-            if (expressionEnd - expression == opNameLength[op])
-                return expressionEnd;
-            expressionEnd++;
+        bool funcFound = true;
+        while (isalnum((unsigned char)*(strEnd))) {
+            funcFound = false;
+            strEnd++;
         }
-        printf("Undefuned function: %.*s", int(expressionEnd - expression), expression);
+
+        if (funcFound)
+            return strEnd;
+
+        printf("Undefuned function: %.*s\n", int(strEnd - strStart), strStart);
+        exit(0);
     }
     return nullptr;
 }
 
-Op getOp(const char* exp)
+Op getOp(const char* strStart)
 {
     for (int i = 0; i < ARR_SIZE(opNames); ++i)
-        if (isOp(exp, (Op)i))
+        if (isOp(strStart, (Op)i))
             return (Op)i;
     return opUnknown;
 }
@@ -171,9 +177,10 @@ double solveRPN(const std::vector<Token>& tokens)
     }
     return operands.back();
 }
+
 int main()
 {
-    std::string expression("1/-0");
+    std::string expression("-sin(-1)");
     std::cout << expression << std::endl;
 
     auto postfixNotation = shuntingYard(expression);
